@@ -1,0 +1,89 @@
+# Builds Blofeld Editor for macOS (Apple Silicon) and Windows on GitHub's servers.
+# Push this folder to a GitHub repository, open the "Actions" tab, run "Build Blofeld Editor",
+# then download the zip files under "Artifacts" when it finishes (about 10-15 minutes).
+name: Build Blofeld Editor
+
+permissions:
+  contents: write              # lets the release job attach the zips to a GitHub Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+
+jobs:
+  macos:
+    runs-on: macos-latest      # Apple Silicon runner
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES=arm64
+
+      - name: Build
+        run: cmake --build build --config Release --target BlofeldEditor_VST3 BlofeldEditor_AU BlofeldEditor_Standalone BlofeldSysExTest -- -quiet
+
+      - name: Test SysEx layer
+        run: ./build/BlofeldSysExTest_artefacts/Release/BlofeldSysExTest
+
+      - name: Ad-hoc sign and package
+        run: |
+          OUT="BlofeldEditor-macOS-AppleSilicon"
+          mkdir -p "$OUT"
+          A=build/BlofeldEditor_artefacts/Release
+          cp -R "$A/VST3/Blofeld Editor.vst3" "$OUT/"
+          cp -R "$A/AU/Blofeld Editor.component" "$OUT/"
+          cp -R "$A/Standalone/Blofeld Editor.app" "$OUT/"
+          for b in "$OUT/Blofeld Editor.vst3" "$OUT/Blofeld Editor.component" "$OUT/Blofeld Editor.app"; do
+            codesign --force --deep --sign - "$b"
+          done
+          cp INSTALL-macOS.txt "$OUT/"
+          ditto -c -k --keepParent "$OUT" "$OUT.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlofeldEditor-macOS-AppleSilicon
+          path: BlofeldEditor-macOS-AppleSilicon.zip
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -A x64      # newest Visual Studio on the runner
+      - name: Build
+        run: cmake --build build --config Release --target BlofeldEditor_VST3 BlofeldEditor_Standalone BlofeldSysExTest
+      - name: Test SysEx layer
+        run: build\BlofeldSysExTest_artefacts\Release\BlofeldSysExTest.exe
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "BlofeldEditor-Windows"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item -Recurse "build/BlofeldEditor_artefacts/Release/VST3/Blofeld Editor.vst3" $out
+          Copy-Item "build/BlofeldEditor_artefacts/Release/Standalone/Blofeld Editor.exe" $out
+          Compress-Archive -Path $out -DestinationPath "$out.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlofeldEditor-Windows-MSVC
+          path: BlofeldEditor-Windows.zip
+
+  # When a version tag (v0.6, v0.7...) is pushed, publish both zips as a GitHub Release.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ macos, windows ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/*.zip \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Blofeld Editor ${GITHUB_REF_NAME}" \
+            --notes "macOS (Apple Silicon): VST3 + AU + app. Windows: VST3 + exe. See INSTALL-macOS.txt / README.md."

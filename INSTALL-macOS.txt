@@ -1,0 +1,30 @@
+BLOFELD EDITOR - macOS (Apple Silicon: M1 / M2 / M3 / M4)
+=======================================================
+
+WHAT'S IN THIS FOLDER
+  Blofeld Editor.app         standalone app: test the connection without a DAW
+  Blofeld Editor.vst3        VST3 plugin (Ableton Live, Bitwig, Reaper, Cubase...)
+  Blofeld Editor.component   Audio Unit (Logic, GarageBand; Ableton can use it too)
+
+1) UNBLOCK (the build isn't notarized by Apple)
+   Open Terminal, type   cd   and a space, drag this folder into the window, press Return, then run:
+       xattr -dr com.apple.quarantine .
+   (Or right-click the app > Open > Open. That only works for the app, not the plugins.)
+
+2) INSTALL THE PLUGINS
+   In Finder press Shift+Cmd+G and go to   ~/Library/Audio/Plug-Ins/
+       Blofeld Editor.vst3       -> into the  VST3        folder
+       Blofeld Editor.component  -> into the  Components  folder
+   Copy the app into Applications if you like.
+
+3) BLOFELD ON THE MAC
+   The Blofeld is class-compliant over USB, so no driver is needed.
+   In Audio MIDI Setup (Applications > Utilities) it should appear as "Blofeld".
+
+4) ABLETON LIVE 12 (Mac)
+   - Settings > Plug-Ins: turn on "Use VST3 Plug-In System Folders" and/or "Use Audio Units" -> Rescan.
+   - Settings > Link, Tempo & MIDI: Blofeld input Track ON, Blofeld output Track OFF
+     (macOS has always allowed several apps to share a MIDI port).
+   - Put "Blofeld Editor" on a MIDI track.
+
+Everything else works the same as the Windows version: see README.md.
