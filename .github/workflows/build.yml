@@ -11,6 +11,8 @@ on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+  release:
+    types: [ published ]      # a release made in the browser (Releases > Draft a new release)
 
 jobs:
   macos:
@@ -71,7 +73,7 @@ jobs:
 
   # When a version tag (v0.6, v0.7...) is pushed, publish both zips as a GitHub Release.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release'
     needs: [ macos, windows ]
     runs-on: ubuntu-latest
     steps:
@@ -83,7 +85,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/*.zip \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "Blofeld Editor ${GITHUB_REF_NAME}" \
-            --notes "macOS (Apple Silicon): VST3 + AU + app. Windows: VST3 + exe. See INSTALL-macOS.txt / README.md."
+          TAG="${{ github.event.release.tag_name || github.ref_name }}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # release already exists (made in the browser): just attach the zips
+            gh release upload "$TAG" dist/*.zip --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/*.zip --repo "$GITHUB_REPOSITORY" \
+              --title "${GITHUB_REPOSITORY#*/} $TAG" \
+              --notes "macOS (Apple Silicon): VST3 + AU + app (see INSTALL-macOS.txt). Windows: VST3 + exe."
+          fi
